@@ -1,7 +1,7 @@
 import Layout from "@/components/Layout";
-import Celebration from "@/components/Celebration";
 import Countdown from "@/components/Countdown";
 import ProgressBar from "@/components/ProgressBar";
+import Show from "@/components/Show";
 import { readYear } from "@/lib/year";
 import { useCurrentSecond } from "@/lib/useCurrentSecond";
 
@@ -11,17 +11,29 @@ export async function getServerSideProps() {
 }
 
 function Now({ second }) {
-    const { phase, year, timeLeft, progress } = readYear(second * 1000);
-
-    if (phase === "celebration") return <Celebration />;
+    const now = readYear(second * 1000);
+    // the bar fades out under the first number, so it keeps what it showed last
+    const { progress, nextYear, timeLeft } =
+        now.phase === "final" ? readYear(now.party.midnight - 60_000) : now;
 
     return (
-        <div className="relative w-full h-full flex flex-col items-center justify-center">
-            {phase === "countdown" && (
-                <ProgressBar progress={progress} nextYear={year + 1} />
+        <>
+            {now.phase !== "celebration" && (
+                <div
+                    data-hidden={now.phase === "final"}
+                    className="group absolute inset-0 flex justify-center data-[hidden=true]:invisible data-[hidden=true]:opacity-0 data-[hidden=true]:[transition:opacity_160ms_ease-out,visibility_0s_160ms] motion-reduce:!transition-none"
+                >
+                    <ProgressBar progress={progress} nextYear={nextYear} />
+                    <Countdown timeLeft={timeLeft} />
+                </div>
             )}
-            <Countdown timeLeft={timeLeft} isFinal={phase === "final"} />
-        </div>
+            <Show
+                phase={now.phase}
+                secondsLeft={now.secondsLeft}
+                year={now.party.year}
+                midnight={now.party.midnight}
+            />
+        </>
     );
 }
 

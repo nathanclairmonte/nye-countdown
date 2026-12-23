@@ -18,13 +18,19 @@ export function readYear(ms, zone = "local") {
     const nextStart = start.plus({ years: 1 });
     const secondsLeft = (nextStart - now) / 1000;
 
+    const isNewYearsDay = now.month === 1 && now.day === 1;
     let phase = "countdown";
-    if (now.month === 1 && now.day === 1) phase = "celebration";
+    if (isNewYearsDay) phase = "celebration";
     else if (secondsLeft < 60) phase = "final";
 
     return {
         phase,
-        year: now.year,
+        nextYear: now.year + 1,
+        // the new year that the page counts to, or celebrates on Jan 1
+        party: {
+            year: isNewYearsDay ? now.year : now.year + 1,
+            midnight: (isNewYearsDay ? start : nextStart).toMillis(),
+        },
         secondsLeft,
         timeLeft: nextStart.diff(now, UNITS).toObject(),
         progress: ((now - start) / (nextStart - start)) * 100,

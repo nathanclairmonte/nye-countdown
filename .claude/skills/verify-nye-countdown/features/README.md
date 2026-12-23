@@ -14,7 +14,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Pick the timezone and clock for each scenario explicitly. Do not rely on the real date.
 - The `--at` offset must match `--tz` on that date. Toronto is `-05:00` in December and January. Tokyo is `+09:00`. London is `+00:00` in winter and `+01:00` in summer.
 - `wait` for visible text before reading. The countdown renders only after client mount.
-- Prefer visible text (`of the way to`, `Year!!!`, link `Nathan`) over CSS selectors. Use `main > div` for the countdown region.
+- Prefer visible text (`of the way to`, `seconds left`, `Happy New Year`, link `Nathan`) over CSS selectors. Use `main > div` for the countdown region.
 - The fake clock ticks in real time. To see a transition, start a few seconds before it and `wait` for the new text. Do not sleep for a fixed time and assume.
 
 ## Proof and skip reporting
@@ -31,7 +31,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 ## Features
 
-- [Countdown](./countdown.md) covers the live countdown text, its unit phases, pluralization, and the final-seconds number.
+- [Countdown](./countdown.md) covers the live countdown text, its unit phases, pluralization, and the pixel numbers of the last 59 seconds.
 - [Progress bar](./progress-bar.md) covers the year-progress percentage, its decimal formatting, the segmented bar, the target year, and hiding in the last minute.
-- [Celebration](./celebration.md) covers the midnight transition, the all-day Jan 1 celebration, and the return to the countdown on Jan 2.
+- [Celebration](./celebration.md) covers the midnight explosion, the lettering, balloons and fireworks, reduced motion, the all-day Jan 1 celebration, and the return to the countdown on Jan 2.
 - [Share preview](./share-preview.md) covers the server-rendered meta tags and the `/api/og` share image.
