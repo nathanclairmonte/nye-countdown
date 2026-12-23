@@ -1,6 +1,7 @@
 import { PT_Mono } from "next/font/google";
 import clsx from "clsx";
 import { cellFills } from "@/lib/bar";
+import styles from "./ProgressBar.module.css";
 
 const mono = PT_Mono({ weight: ["400"], subsets: ["latin"] });
 
@@ -12,26 +13,44 @@ const formatProgress = (progress) => {
     return progress.toFixed(1); // e.g., "87.3"
 };
 
-export default function ProgressBar({ progress, nextYear }) {
+function Cells({ fills }) {
     return (
-        <div className="w-[95%] max-w-[571px] flex flex-col gap-3 items-center justify-center">
-            <div className="bg-gray-600 rounded p-0.5 w-full grid grid-cols-[repeat(20,minmax(0,1fr))] gap-0.5">
-                {cellFills(progress).map((fill, i) => (
+        <div className={styles.cells}>
+            {fills.map((fill, i) => (
+                <div key={i} data-cell className={styles.cell} style={{ "--i": i }}>
                     <div
-                        key={i}
-                        data-cell
-                        className="h-7 rounded-[1px] overflow-hidden first:rounded-l-sm last:rounded-r-sm"
-                    >
+                        className={styles.fill}
+                        style={{ width: `${fill * 100}%` }}
+                    />
+                    {fill > 0 && fill < 1 && (
                         <div
-                            className="h-full bg-green-500 opacity-90"
-                            style={{ width: `${fill * 100}%` }}
+                            className={styles.edge}
+                            style={{ left: `calc(${fill * 100}% - 2px)` }}
                         />
-                    </div>
-                ))}
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+export default function ProgressBar({ progress, nextYear }) {
+    const fills = cellFills(progress);
+
+    return (
+        <div className="absolute left-1/2 top-1/2 w-[94%] max-w-[720px] -translate-x-1/2 -translate-y-1/2">
+            <div className={styles.glass} data-bar>
+                <Cells fills={fills} />
+                <span className={styles.gloss} />
+            </div>
+            <div className={styles.reflection} aria-hidden="true">
+                <div className={styles.glass}>
+                    <Cells fills={fills} />
+                </div>
             </div>
             <p
                 className={clsx(
-                    "text-base min-[390px]:text-xl sm:text-2xl text-gray-50",
+                    "absolute inset-x-0 top-[calc(50%+46px)] text-center text-[clamp(16px,4.8vw,24px)] leading-[1.2] text-gray-50",
                     mono.className
                 )}
             >{`${formatProgress(progress)}% of the way to ${nextYear}!`}</p>

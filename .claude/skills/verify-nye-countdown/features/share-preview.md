@@ -1,6 +1,6 @@
 # Share preview
 
-When someone shares the site link, social sites read the server-rendered meta tags of `/` and fetch the image at `/api/og?progress=<n>`. The image is 1200 x 630 and shows a black background, a green segmented bar, and the text `<n>% of the way to <next year>!`. The meta description carries the same sentence, computed in UTC at request time.
+When someone shares the site link, social sites read the server-rendered meta tags of `/` and fetch the image at `/api/og?progress=<n>`. The image is 1200 x 630 and shows a black background, a glass bar with green cells and a faint reflection, and the text `<n>% of the way to <next year>!`. The meta description carries the same sentence, computed in UTC at request time.
 
 ## Sub-features
 
@@ -22,7 +22,7 @@ Preconditions:
 
 - **Meta tags.** Run `curl -s <URL>/ | grep -oE '<meta (name|property)="(description|og:[a-z]+|twitter:[a-z]+)"[^>]*>'`. Expect `description` and `og:description` as `NN.N% of the way to YYYY!`, `og:image` as `https://www.nyecount.com/api/og?progress=<float>`, and `twitter:card` as `summary_large_image`. Save the output to `evidence/og/meta.txt`.
 - **Image endpoint.** Run `nyev og <run-id> 97.5`. Expect `PNG image data, 1200 x 630`. Read `evidence/og/og-97.5.png`: about 97.5% of the bar is green and the text reads `97.5% of the way to <next year>!`.
-- **Edge values.** Run `nyev og <run-id> 0`, `nyev og <run-id> 50`, and `nyev og <run-id> 100`. Each returns a PNG. At `0` the bar is empty grey. At `100` it is full.
+- **Edge values.** Run `nyev og <run-id> 0`, `nyev og <run-id> 50`, and `nyev og <run-id> 100`. Each returns a PNG. At `0` all 20 cells are empty but visible. At `100` it is full.
 - **Browser entry.** Run `nyev browser <run-id> og --tz UTC` and `agent-browser --session nyev-<run-id>-og open <URL>/api/og?progress=50`, then `nyev capture <run-id> og 01-direct`. The screenshot shows the image.
 - **Proof.** Keep `meta.txt`, the PNGs, and their `.headers.txt` (`content-type: image/png`).
 

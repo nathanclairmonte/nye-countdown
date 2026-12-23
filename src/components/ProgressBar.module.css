@@ -1,0 +1,119 @@
+.glass {
+    position: relative;
+    padding: 5px;
+    border-radius: 12px;
+    background: linear-gradient(#ffffff1c, #ffffff08 45%, #ffffff12);
+    box-shadow:
+        inset 0 0 0 1px #ffffff1f,
+        inset 0 1px 0 #ffffff59,
+        inset 0 -10px 18px #000a,
+        0 0 70px -6px rgba(34, 197, 94, 0.42);
+}
+
+.cells {
+    display: grid;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    gap: 3px;
+}
+
+.cell {
+    position: relative;
+    height: 40px;
+    border-radius: 4px;
+    background: #ffffff0f;
+    box-shadow:
+        inset 0 1px 3px #000c,
+        inset 0 0 0 0.5px #ffffff12;
+    overflow: hidden;
+}
+
+.cell:first-child {
+    border-radius: 8px 4px 4px 8px;
+}
+
+.cell:last-child {
+    border-radius: 4px 8px 8px 4px;
+}
+
+.fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: linear-gradient(#d3ffe0, #4ade80 16%, #22c55e 52%, #12813c 92%, #2fbf62);
+    box-shadow: inset 0 1px 0 #fff9;
+}
+
+.fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #eafff0;
+    opacity: 0;
+    animation: sweep 0.6s linear;
+    animation-delay: calc(var(--i) * 48ms);
+}
+
+.edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #f4fff7;
+    box-shadow: 0 0 10px 2px #86efac;
+    animation: edge 1.6s ease-in-out infinite alternate;
+}
+
+.gloss {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 4px;
+    height: 42%;
+    border-radius: 8px 8px 40% 40% / 8px 8px 6px 6px;
+    background: linear-gradient(#ffffff4d, #ffffff08);
+    pointer-events: none;
+}
+
+.reflection {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 3px);
+    transform: scaleY(-1);
+    opacity: 0.22;
+    filter: blur(2.5px);
+    -webkit-mask: linear-gradient(transparent 45%, #000);
+    mask: linear-gradient(transparent 45%, #000);
+    pointer-events: none;
+}
+
+.reflection .glass {
+    box-shadow: none;
+}
+
+@keyframes sweep {
+    0% {
+        opacity: 0;
+    }
+    25% {
+        opacity: 0.6;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes edge {
+    from {
+        opacity: 0.55;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fill::after,
+    .edge {
+        animation: none;
+    }
+}
