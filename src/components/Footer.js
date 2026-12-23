@@ -16,7 +16,7 @@ const Footer = (props) => {
                         href="https://www.n4than.com/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs opacity-50 hover:opacity-100 transition-opacity"
+                        className="pointer-events-auto text-xs opacity-50 hover:opacity-100 transition-opacity"
                     >
                         Nathan
                     </Link>

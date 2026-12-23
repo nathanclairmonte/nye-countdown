@@ -38,7 +38,13 @@
 .fill {
     position: absolute;
     inset: 0 auto 0 0;
-    background: linear-gradient(#d3ffe0, #4ade80 16%, #22c55e 52%, #12813c 92%, #2fbf62);
+    background: linear-gradient(
+        #d3ffe0,
+        #4ade80 16%,
+        #22c55e 52%,
+        #12813c 92%,
+        #2fbf62
+    );
     box-shadow: inset 0 1px 0 #fff9;
 }
 

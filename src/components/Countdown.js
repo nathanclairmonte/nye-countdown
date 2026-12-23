@@ -15,21 +15,8 @@ const SIZES = {
 };
 const UNITS = ["months", "days", "hours", "minutes", "seconds"];
 
-export default function Countdown({ timeLeft, isFinal }) {
+export default function Countdown({ timeLeft }) {
     const shown = UNITS.filter((unit) => timeLeft[unit] > 0);
-
-    if (isFinal) {
-        return (
-            <div
-                className={cn(
-                    "text-[12rem] sm:text-[14rem] md:text-[17rem] text-gray-50",
-                    gothic.className
-                )}
-            >
-                {timeLeft.seconds}
-            </div>
-        );
-    }
 
     return (
         <div

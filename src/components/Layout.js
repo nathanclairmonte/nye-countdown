@@ -49,7 +49,7 @@ const Layout = ({ children, ogProgress, ...customMeta }) => {
                 suppressHydrationWarning
             >
                 <div className="h-full">{children}</div>
-                <Footer className="w-full self-end" />
+                <Footer className="relative w-full self-end pointer-events-none" />
             </main>
         </div>
     );

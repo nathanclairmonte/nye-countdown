@@ -17,7 +17,12 @@ function Cells({ fills }) {
     return (
         <div className={styles.cells}>
             {fills.map((fill, i) => (
-                <div key={i} data-cell className={styles.cell} style={{ "--i": i }}>
+                <div
+                    key={i}
+                    data-cell
+                    className={styles.cell}
+                    style={{ "--i": i }}
+                >
                     <div
                         className={styles.fill}
                         style={{ width: `${fill * 100}%` }}
@@ -39,13 +44,15 @@ export default function ProgressBar({ progress, nextYear }) {
 
     return (
         <div className="absolute left-1/2 top-1/2 w-[94%] max-w-[720px] -translate-x-1/2 -translate-y-1/2">
-            <div className={styles.glass} data-bar>
-                <Cells fills={fills} />
-                <span className={styles.gloss} />
-            </div>
-            <div className={styles.reflection} aria-hidden="true">
-                <div className={styles.glass}>
+            <div className="transition-[scale] duration-[160ms] ease-out group-data-[hidden=true]:[scale:0.92] motion-reduce:transition-none">
+                <div className={styles.glass} data-bar>
                     <Cells fills={fills} />
+                    <span className={styles.gloss} />
+                </div>
+                <div className={styles.reflection} aria-hidden="true">
+                    <div className={styles.glass}>
+                        <Cells fills={fills} />
+                    </div>
                 </div>
             </div>
             <p

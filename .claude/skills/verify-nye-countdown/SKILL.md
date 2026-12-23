@@ -5,7 +5,7 @@ description: Launch and drive the real NYE Countdown web app (Next.js, Pages Rou
 
 # Verify NYE Countdown
 
-NYE Countdown is a single-page Next.js app. The user-facing surface is the web page at `/`. It shows a countdown to the next new year and a progress bar, and it switches to a "Happy New Year!!!" celebration with fireworks and confetti at local midnight and for all of Jan 1. A secondary surface is `GET /api/og?progress=<n>`, the share image that social sites fetch.
+NYE Countdown is a single-page Next.js app. The user-facing surface is the web page at `/`. It shows a countdown to the next new year and a progress bar, and in the last 59 seconds it shows large pixel numbers on a canvas. At local midnight and for all of Jan 1 it shows HAPPY NEW YEAR, the year in foil balloons, and fireworks. A secondary surface is `GET /api/og?progress=<n>`, the share image that social sites fetch.
 
 Almost every behavior depends on the **browser's clock and timezone**. The real date rarely shows the interesting states, so the helper starts each browser session with a chosen timezone and a fake clock that keeps ticking. This is the only sanctioned way to reach those states.
 
@@ -66,13 +66,13 @@ Then drive with plain `agent-browser`:
 S=nyev-<run-id>-<label>
 agent-browser --session $S get text 'main > div'          # countdown area text (progress line + countdown, or celebration)
 agent-browser --session $S wait --text "of the way to"      # countdown view has rendered (client-only)
-agent-browser --session $S wait --text "Year!!!"            # celebration has rendered
-agent-browser --session $S eval 'document.querySelectorAll("canvas").length'   # 2 during celebration (fireworks + confetti), 0 otherwise
-agent-browser --session $S eval 'document.querySelectorAll("[data-bar] [data-cell]").length'   # progress bar cells: always 20, or 0 when the bar is hidden
+agent-browser --session $S wait --text "Happy New Year"     # celebration has started (screen reader text)
+agent-browser --session $S eval 'document.querySelectorAll("canvas").length'   # 2 in the last 59 seconds and on Jan 1 (sky + stage), 0 otherwise
+agent-browser --session $S eval 'document.querySelectorAll("[data-bar] [data-cell]").length'   # progress bar cells: 20, or 0 on Jan 1
 agent-browser --session $S snapshot                         # ARIA tree
 ```
 
-Stable handles. Use visible text first: `of the way to`, `Happy`, `New`, `Year!!!`, the footer link named `Nathan`. Use `main > div` for the countdown region and `[data-bar] [data-cell]` for the progress bar cells. The reflection under the bar has a second, hidden set of cells outside `[data-bar]`.
+Stable handles. Use text first: `of the way to`, `N seconds left`, `Happy New Year YYYY!`, the footer link named `Nathan`. The numbers and the celebration are drawn on canvases, so their text exists only for screen readers. Text proves the state, a screenshot proves the picture. Use `main > div` for the countdown region and `[data-bar] [data-cell]` for the progress bar cells. The reflection under the bar has a second, hidden set of cells outside `[data-bar]`.
 
 The countdown and progress bar render only on the client, after mount. Server HTML has no countdown text. Always `wait` for text before you read it.
 
