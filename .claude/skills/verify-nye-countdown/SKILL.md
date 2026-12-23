@@ -68,11 +68,11 @@ agent-browser --session $S get text 'main > div'          # countdown area text 
 agent-browser --session $S wait --text "of the way to"      # countdown view has rendered (client-only)
 agent-browser --session $S wait --text "Year!!!"            # celebration has rendered
 agent-browser --session $S eval 'document.querySelectorAll("canvas").length'   # 2 during celebration (fireworks + confetti), 0 otherwise
-agent-browser --session $S eval 'document.querySelectorAll("[data-cell]").length'   # progress bar cells: always 20, or 0 when the bar is hidden
+agent-browser --session $S eval 'document.querySelectorAll("[data-bar] [data-cell]").length'   # progress bar cells: always 20, or 0 when the bar is hidden
 agent-browser --session $S snapshot                         # ARIA tree
 ```
 
-Stable handles. Use visible text first: `of the way to`, `Happy`, `New`, `Year!!!`, the footer link named `Nathan`. Use `main > div` for the countdown region and `[data-cell]` for the progress bar cells.
+Stable handles. Use visible text first: `of the way to`, `Happy`, `New`, `Year!!!`, the footer link named `Nathan`. Use `main > div` for the countdown region and `[data-bar] [data-cell]` for the progress bar cells. The reflection under the bar has a second, hidden set of cells outside `[data-bar]`.
 
 The countdown and progress bar render only on the client, after mount. Server HTML has no countdown text. Always `wait` for text before you read it.
 

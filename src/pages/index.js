@@ -16,7 +16,7 @@ function Now({ second }) {
     if (phase === "celebration") return <Celebration />;
 
     return (
-        <div className="relative w-full h-screen flex flex-col items-center justify-center">
+        <div className="relative w-full h-full flex flex-col items-center justify-center">
             {phase === "countdown" && (
                 <ProgressBar progress={progress} nextYear={year + 1} />
             )}

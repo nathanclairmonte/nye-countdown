@@ -6,7 +6,7 @@ const gothic = DotGothic16({ weight: ["400"], subsets: ["latin"] });
 // the text grows as the larger units drop away
 const SIZES = {
     months: "text-[0.6rem] min-[320px]:text-xs min-[377px]:text-sm sm:text-lg md:text-2xl text-center",
-    days: "text-xs min-[320px]:text-sm min-[390px]:text-base sm:text-lg md:text-xl",
+    days: "text-[clamp(14px,4vw,24px)]",
     hours: "text-sm min-[320px]:text-base min-[390px]:text-xl sm:text-2xl md:text-3xl",
     minutes: "text-xl min-[390px]:text-3xl sm:text-5xl md:text-6xl",
 };
@@ -31,7 +31,7 @@ export default function Countdown({ timeLeft, isFinal }) {
     return (
         <div
             className={cn(
-                "absolute bottom-20 text-gray-50",
+                "absolute bottom-16 text-gray-50",
                 SIZES[shown[0]],
                 gothic.className
             )}
