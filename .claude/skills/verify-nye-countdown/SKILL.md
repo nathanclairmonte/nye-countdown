@@ -7,7 +7,7 @@ description: Launch and drive the real NYE Countdown web app (Next.js, Pages Rou
 
 NYE Countdown is a single-page Next.js app. The user-facing surface is the web page at `/`. It shows a countdown to the next new year and a progress bar, and it switches to a "Happy New Year!!!" celebration with fireworks and confetti at local midnight and for all of Jan 1. A secondary surface is `GET /api/og?progress=<n>`, the share image that social sites fetch.
 
-Almost every behavior depends on the **browser's clock and timezone**. The real date rarely shows the interesting states, so the helper starts each browser session with a chosen timezone and a fake clock that keeps ticking. This is the only sanctioned way to reach those states. Do not use `src/components/TestControls.js`: it is commented out and it sets React state directly, which is not the user path.
+Almost every behavior depends on the **browser's clock and timezone**. The real date rarely shows the interesting states, so the helper starts each browser session with a chosen timezone and a fake clock that keeps ticking. This is the only sanctioned way to reach those states.
 
 Helper: `.claude/skills/verify-nye-countdown/scripts/nyev` (bash, executable). Run all commands from the repo root. Below, `nyev` means that path.
 
@@ -31,7 +31,7 @@ What it does:
 3. Runs `npm ci` if `node_modules` is missing or older than `package-lock.json`. Log: `evidence/install.log`.
 4. Prod mode runs `next build`. Log: `evidence/build.log`. A build failure is a verification failure: report the tail of the log.
 5. Starts `next start` (or `next dev`) on `127.0.0.1`, first free port from 3917, in its own process group. Log: `evidence/server.log`.
-6. Ready means `GET /` returns server-rendered HTML with `<title>NYE Countdown</title>`. It waits up to 120 s.
+6. Ready means `GET /` returns server-rendered HTML whose `<title>` is `NYE Countdown` (Next 16 adds a `data-next-head` attribute). It waits up to 120 s.
 
 It prints `RUN_ID=...`, `URL=...`, `MODE=...`, `EVIDENCE=...`. Keep the `RUN_ID`. There is no database, seed data, auth, or env var. `nyev list` shows runs if you lose the id.
 
@@ -96,7 +96,7 @@ $NYEV og <run-id> <progress>              # e.g. 97.5
 
 Proof standards:
 
-- Drive the real page through the browser at a chosen clock and timezone. Never flip React state, call `src/lib/utils.js` directly, or re-enable `TestControls` to prove a behavior.
+- Drive the real page through the browser at a chosen clock and timezone. Never flip React state or call `src/lib/utils.js` directly to prove a behavior.
 - Capture the action and the result. For time transitions that means one capture before the boundary and one after, with `browser_now` in each `.txt` showing the boundary was crossed.
 - Check side effects too. This app has no data writes. Its outbound effects are analytics: in a healthy run, `.network.txt` contains only `127.0.0.1` requests, and `/stats/script.js` and `/_vercel/insights/script.js` return 404 (the Umami rewrite lives only in `vercel.json` on Vercel). Any request to another host is a finding.
 - Known baseline noise: one console log `[Vercel Web Analytics] Failed to load script ...`. Anything else in `.console.txt` or `.errors.txt` (hydration warnings, React errors) is a finding.

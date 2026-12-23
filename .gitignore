@@ -41,3 +41,6 @@ next-env.d.ts
 !/.claude/skills/
 /.claude/skills/*
 !/.claude/skills/verify-nye-countdown/
+
+# next dev regenerates this on every start
+/AGENTS.md

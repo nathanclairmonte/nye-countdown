@@ -1,17 +1,13 @@
-import { ImageResponse } from "@vercel/og";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { ImageResponse } from "next/og";
 
-export const config = {
-    runtime: "edge",
-};
+export default async function handler(req, res) {
+    const progress = parseFloat(req.query.progress || "50");
 
-export default async function handler(req) {
-    const { searchParams } = new URL(req.url);
-    const progress = parseFloat(searchParams.get("progress") || "50");
-
-    // Load font from public directory
-    const fontData = await fetch(
-        new URL("/fonts/PTMono-Regular.ttf", req.url)
-    ).then((res) => res.arrayBuffer());
+    const fontData = await readFile(
+        join(process.cwd(), "public/fonts/PTMono-Regular.ttf")
+    );
 
     // Calculate segments similar to ProgressBar component
     const segmentCount = 20;
@@ -36,7 +32,7 @@ export default async function handler(req) {
         if (accumulatedWidth >= progress) break;
     }
 
-    return new ImageResponse(
+    const image = new ImageResponse(
         (
             <div
                 style={{
@@ -109,4 +105,11 @@ export default async function handler(req) {
             ],
         }
     );
+
+    res.setHeader("content-type", "image/png");
+    res.setHeader(
+        "cache-control",
+        "public, immutable, no-transform, max-age=31536000"
+    );
+    res.send(Buffer.from(await image.arrayBuffer()));
 }

@@ -143,7 +143,7 @@ EOF
     local i
     for i in $(seq 1 120); do
         kill -0 "$pid" 2>/dev/null || { tail -20 "$RUN_DIR/evidence/server.log"; die "server exited during startup"; }
-        if curl -fsS "http://127.0.0.1:$port/" 2>/dev/null | grep -q '<title>NYE Countdown</title>'; then
+        if curl -fsS "http://127.0.0.1:$port/" 2>/dev/null | grep -Eq '<title[^>]*>NYE Countdown</title>'; then
             echo "RUN_ID=$RUN_ID"
             echo "URL=http://127.0.0.1:$port"
             echo "MODE=$mode"
@@ -175,7 +175,7 @@ cmd_doctor() {
 
     local html desc
     html="$(curl -fsS "$URL/" 2>/dev/null || true)"
-    if echo "$html" | grep -q '<title>NYE Countdown</title>'; then ok "GET / renders NYE Countdown"; else bad "GET / did not render the NYE Countdown title"; fi
+    if echo "$html" | grep -Eq '<title[^>]*>NYE Countdown</title>'; then ok "GET / renders NYE Countdown"; else bad "GET / did not render the NYE Countdown title"; fi
     desc="$(echo "$html" | sed -n 's/.*<meta name="description" content="\([^"]*\)".*/\1/p' | head -1)"
     if echo "$desc" | grep -Eq '^[0-9]+\.[0-9]% of the way to [0-9]{4}!$'; then ok "meta description: $desc"; else bad "meta description unexpected: '$desc'"; fi
 
