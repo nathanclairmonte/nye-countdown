@@ -68,11 +68,11 @@ agent-browser --session $S get text 'main > div'          # countdown area text 
 agent-browser --session $S wait --text "of the way to"      # countdown view has rendered (client-only)
 agent-browser --session $S wait --text "Year!!!"            # celebration has rendered
 agent-browser --session $S eval 'document.querySelectorAll("canvas").length'   # 2 during celebration (fireworks + confetti), 0 otherwise
-agent-browser --session $S eval 'document.querySelectorAll("main .bg-gray-600 > div").length'   # filled progress segments (1 to 20)
+agent-browser --session $S eval 'document.querySelectorAll("[data-cell]").length'   # progress bar cells: always 20, or 0 when the bar is hidden
 agent-browser --session $S snapshot                         # ARIA tree
 ```
 
-Stable handles. The app has no ARIA labels or test ids. Use visible text first: `of the way to`, `Happy`, `New`, `Year!!!`, the footer link named `Nathan`. Use `main > div` for the countdown region. The progress segment selector depends on Tailwind class names, so treat a zero count after a styling change as "selector broke" until a screenshot says otherwise.
+Stable handles. Use visible text first: `of the way to`, `Happy`, `New`, `Year!!!`, the footer link named `Nathan`. Use `main > div` for the countdown region and `[data-cell]` for the progress bar cells.
 
 The countdown and progress bar render only on the client, after mount. Server HTML has no countdown text. Always `wait` for text before you read it.
 
@@ -96,7 +96,7 @@ $NYEV og <run-id> <progress>              # e.g. 97.5
 
 Proof standards:
 
-- Drive the real page through the browser at a chosen clock and timezone. Never flip React state or call `src/lib/utils.js` directly to prove a behavior.
+- Drive the real page through the browser at a chosen clock and timezone. Never flip React state or call `src/lib/year.js` directly to prove a behavior.
 - Capture the action and the result. For time transitions that means one capture before the boundary and one after, with `browser_now` in each `.txt` showing the boundary was crossed.
 - Check side effects too. This app has no data writes. Its outbound effects are analytics: in a healthy run, `.network.txt` contains only `127.0.0.1` requests, and `/stats/script.js` and `/_vercel/insights/script.js` return 404 (the Umami rewrite lives only in `vercel.json` on Vercel). Any request to another host is a finding.
 - Known baseline noise: one console log `[Vercel Web Analytics] Failed to load script ...`. Anything else in `.console.txt` or `.errors.txt` (hydration warnings, React errors) is a finding.

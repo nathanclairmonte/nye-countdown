@@ -1,211 +1,38 @@
-import React, { useState, useEffect } from "react";
-import { DotGothic16 } from "next/font/google";
-import {
-    calculateTimeLeftInYear,
-    calculatePercentProgressSoFar,
-    getNextYear,
-} from "@/lib/utils";
-
-import { PROGRESSBAR_HIDE_THRESHOLD } from "@/lib/constants";
-
 import Layout from "@/components/Layout";
-import { cn } from "@/lib/utils";
 import Celebration from "@/components/Celebration";
+import Countdown from "@/components/Countdown";
 import ProgressBar from "@/components/ProgressBar";
-
-const gothic = DotGothic16({ weight: ["400"], subsets: ["latin"] });
-
-const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+import { readYear } from "@/lib/year";
+import { useCurrentSecond } from "@/lib/useCurrentSecond";
 
 export async function getServerSideProps() {
     // Use UTC as default for initial render of open graph image
-    const progress = calculatePercentProgressSoFar("UTC");
+    return { props: { ogProgress: readYear(Date.now(), "UTC").progress } };
+}
 
-    return {
-        props: {
-            ogProgress: progress,
-        },
-    };
+function Now({ second }) {
+    const { phase, year, timeLeft, progress } = readYear(second * 1000);
+
+    if (phase === "celebration") return <Celebration />;
+
+    return (
+        <div className="relative w-full h-screen flex flex-col items-center justify-center">
+            {phase === "countdown" && (
+                <ProgressBar progress={progress} nextYear={year + 1} />
+            )}
+            <Countdown timeLeft={timeLeft} isFinal={phase === "final"} />
+        </div>
+    );
 }
 
 export default function Home({ ogProgress }) {
-    const [timeLeft, setTimeLeft] = useState(
-        calculateTimeLeftInYear(userTimeZone)
-    );
-    const [isCelebration, setIsCelebration] = useState(false);
-    const [isClient, setIsClient] = useState(false);
-
-    const progress = calculatePercentProgressSoFar(userTimeZone);
-
-    // set isClient when client mounts
-    // this is to handle hydration mismatch, workaround for now
-    useEffect(() => {
-        setIsClient(true);
-    }, []);
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            const newTimeLeft = calculateTimeLeftInYear(userTimeZone);
-            setTimeLeft(newTimeLeft);
-
-            if (
-                newTimeLeft.months === 0 &&
-                newTimeLeft.days === 0 &&
-                newTimeLeft.hours === 0 &&
-                newTimeLeft.minutes === 0 &&
-                newTimeLeft.seconds === 0
-            ) {
-                setIsCelebration(true);
-            }
-        }, 1000);
-
-        return () => clearInterval(timer);
-    }, []);
-
-    const renderCountdown = () => {
-        // don't render countdown if client hasn't mounted
-        if (!isClient) return null;
-
-        // render celebration if isCelebration is true
-        if (isCelebration) {
-            return <Celebration isCelebration={isCelebration} />;
-        }
-
-        // render progress bar and countdown
-        const isProgressBarHidden =
-            timeLeft.months === 0 &&
-            timeLeft.days === 0 &&
-            timeLeft.hours === 0 &&
-            timeLeft.minutes < PROGRESSBAR_HIDE_THRESHOLD;
-        return (
-            <div className="relative w-full h-screen flex flex-col items-center justify-center">
-                {!isProgressBarHidden && (
-                    <ProgressBar
-                        progress={progress}
-                        nextYear={getNextYear(userTimeZone)}
-                    />
-                )}
-                <Countdown timeLeft={timeLeft} />
-            </div>
-        );
-    };
+    const second = useCurrentSecond();
 
     return (
         <Layout ogProgress={ogProgress}>
             <div className="absolute z-[50] flex h-full w-full flex-col items-center justify-center">
-                {renderCountdown()}
+                {second !== null && <Now second={second} />}
             </div>
         </Layout>
-    );
-}
-
-const getCountdownStyles = (timeLeft) => {
-    let styleClass =
-        "text-[0.6rem] min-[320px]:text-xs min-[377px]:text-sm sm:text-lg md:text-2xl text-gray-50 text-center";
-    if (timeLeft.months === 0 && timeLeft.days > 0) {
-        styleClass =
-            "text-xs min-[320px]:text-sm min-[390px]:text-base sm:text-lg md:text-xl text-gray-50";
-    } else if (
-        timeLeft.months === 0 &&
-        timeLeft.days === 0 &&
-        timeLeft.hours > 0
-    ) {
-        styleClass =
-            "text-sm min-[320px]:text-base min-[390px]:text-xl sm:text-2xl md:text-3xl text-gray-50";
-    } else if (
-        timeLeft.months === 0 &&
-        timeLeft.days === 0 &&
-        timeLeft.hours === 0 &&
-        timeLeft.minutes > 0
-    ) {
-        styleClass =
-            "text-xl min-[390px]:text-3xl sm:text-5xl md:text-6xl text-gray-50";
-    } else if (
-        timeLeft.months === 0 &&
-        timeLeft.days === 0 &&
-        timeLeft.hours === 0 &&
-        timeLeft.minutes === 0 &&
-        timeLeft.seconds > 0
-    ) {
-        styleClass =
-            "text-[12rem] sm:text-[14rem] md:text-[17rem] text-gray-50";
-    }
-
-    return styleClass;
-};
-
-function Countdown({ timeLeft }) {
-    const styleClass = getCountdownStyles(timeLeft);
-
-    const isProgressBarHidden =
-        timeLeft.months === 0 &&
-        timeLeft.days === 0 &&
-        timeLeft.hours === 0 &&
-        timeLeft.minutes < PROGRESSBAR_HIDE_THRESHOLD;
-
-    // pluralize helper function
-    const pluralize = (count, singular) =>
-        count === 1 ? singular : `${singular}s`;
-    return (
-        <div
-            className={cn(styleClass, gothic.className, {
-                "absolute bottom-20": !isProgressBarHidden,
-            })}
-        >
-            {timeLeft.months > 0 && (
-                <span>
-                    {timeLeft.months} {pluralize(timeLeft.months, "month")}
-                    {timeLeft.months > 0 &&
-                    timeLeft.days == 0 &&
-                    timeLeft.hours == 0 &&
-                    timeLeft.minutes == 0 &&
-                    timeLeft.seconds == 0
-                        ? " "
-                        : ", "}
-                </span>
-            )}
-            {timeLeft.days > 0 && (
-                <span>
-                    {timeLeft.days} {pluralize(timeLeft.days, "day")}
-                    {timeLeft.days > 0 &&
-                    timeLeft.hours == 0 &&
-                    timeLeft.minutes == 0 &&
-                    timeLeft.seconds == 0
-                        ? " "
-                        : ", "}
-                </span>
-            )}
-            {timeLeft.hours > 0 && (
-                <span>
-                    {timeLeft.hours} {pluralize(timeLeft.hours, "hour")}
-                    {timeLeft.hours > 0 &&
-                    timeLeft.minutes == 0 &&
-                    timeLeft.seconds == 0
-                        ? " "
-                        : ", "}
-                </span>
-            )}
-            {timeLeft.minutes > 0 && (
-                <span>
-                    {timeLeft.minutes} {pluralize(timeLeft.minutes, "minute")}
-                    {timeLeft.minutes > 0 && timeLeft.seconds == 0 ? " " : ", "}
-                </span>
-            )}
-            {timeLeft.seconds > 0 && (
-                <span>
-                    {timeLeft.months === 0 &&
-                    timeLeft.days === 0 &&
-                    timeLeft.hours === 0 &&
-                    timeLeft.minutes === 0 ? (
-                        <>{timeLeft.seconds}</>
-                    ) : (
-                        <>
-                            {timeLeft.seconds}{" "}
-                            {pluralize(timeLeft.seconds, "second")}
-                        </>
-                    )}
-                </span>
-            )}
-        </div>
     );
 }
