@@ -3,6 +3,9 @@ import { cn } from "@/lib/utils";
 
 const gothic = DotGothic16({ weight: ["400"], subsets: ["latin"] });
 
+// a landscape phone has no room for large text between the bar and the footer
+const SHORT =
+    "[@media(max-height:430px)]:bottom-8 [@media(max-height:430px)_and_(min-width:560px)]:text-[min(24px,3.4vw)]";
 // the text grows as the larger units drop away
 const SIZES = {
     months: "text-[0.6rem] min-[320px]:text-xs min-[377px]:text-sm sm:text-lg md:text-2xl text-center",
@@ -33,6 +36,7 @@ export default function Countdown({ timeLeft, isFinal }) {
             className={cn(
                 "absolute bottom-16 text-gray-50",
                 SIZES[shown[0]],
+                SHORT,
                 gothic.className
             )}
         >
