@@ -3,7 +3,6 @@ import { DotGothic16, PT_Mono } from "next/font/google";
 import {
     calculateTimeLeftInYear,
     calculatePercentProgressSoFar,
-    customCountdownSetTimeLeft,
     getNextYear,
 } from "@/lib/utils";
 
@@ -12,7 +11,6 @@ import { PROGRESSBAR_HIDE_THRESHOLD } from "@/lib/constants";
 import Layout from "@/components/Layout";
 import clsx from "clsx";
 import { cn } from "@/lib/utils";
-import TestControls from "@/components/TestControls";
 import Celebration from "@/components/Celebration";
 
 const gothic = DotGothic16({ weight: ["400"], subsets: ["latin"] });
@@ -37,7 +35,6 @@ export default function Home({ ogProgress }) {
     );
     const [isCelebration, setIsCelebration] = useState(false);
     const [isClient, setIsClient] = useState(false);
-    const [isCustomCountdown, setIsCustomCountdown] = useState(false);
 
     const progress = calculatePercentProgressSoFar(userTimeZone);
 
@@ -49,29 +46,22 @@ export default function Home({ ogProgress }) {
 
     useEffect(() => {
         const timer = setInterval(() => {
-            if (!isCustomCountdown) {
-                // if not a custom countdown, update timeLeft normally
-                const newTimeLeft = calculateTimeLeftInYear(userTimeZone);
-                setTimeLeft(newTimeLeft);
+            const newTimeLeft = calculateTimeLeftInYear(userTimeZone);
+            setTimeLeft(newTimeLeft);
 
-                // check if countdown is at zero and set isCelebration to true if it is
-                if (
-                    newTimeLeft.months === 0 &&
-                    newTimeLeft.days === 0 &&
-                    newTimeLeft.hours === 0 &&
-                    newTimeLeft.minutes === 0 &&
-                    newTimeLeft.seconds === 0
-                ) {
-                    setIsCelebration(true);
-                }
-            } else {
-                // handle updating timeLeft for custom countdown
-                customCountdownSetTimeLeft(setTimeLeft, setIsCelebration);
+            if (
+                newTimeLeft.months === 0 &&
+                newTimeLeft.days === 0 &&
+                newTimeLeft.hours === 0 &&
+                newTimeLeft.minutes === 0 &&
+                newTimeLeft.seconds === 0
+            ) {
+                setIsCelebration(true);
             }
         }, 1000);
 
         return () => clearInterval(timer);
-    }, [isCustomCountdown]);
+    }, []);
 
     const renderCountdown = () => {
         // don't render countdown if client hasn't mounted
@@ -100,11 +90,6 @@ export default function Home({ ogProgress }) {
         <Layout ogProgress={ogProgress}>
             <div className="absolute z-[50] flex h-full w-full flex-col items-center justify-center">
                 {renderCountdown()}
-                {/* <TestControls
-                    setTimeLeft={setTimeLeft}
-                    setIsCelebration={setIsCelebration}
-                    setIsCustomCountdown={setIsCustomCountdown}
-                /> */}
             </div>
         </Layout>
     );
