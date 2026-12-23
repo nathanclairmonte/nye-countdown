@@ -1,0 +1,360 @@
+#!/usr/bin/env bash
+# nyev: launch, inspect, drive and tear down a verification instance of NYE Countdown.
+# Every run lives in .claude/verify-runs/<run-id>/. Evidence goes in evidence/ and
+# survives `nyev stop`. Only state/ (pid, clock scripts) is cleared on stop.
+set -euo pipefail
+
+ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+RUNS="$ROOT/.claude/verify-runs"
+NEXT_BIN="$ROOT/node_modules/.bin/next"
+
+die() { echo "nyev: $*" >&2; exit 1; }
+ok() { echo "OK   $*"; }
+bad() { echo "FAIL $*"; DOCTOR_FAILED=1; }
+warn() { echo "WARN $*"; }
+
+usage() {
+    cat <<'EOF'
+Usage:
+  nyev launch [--dev] [--port N]          build (prod) or start dev, print RUN_ID and URL
+  nyev doctor <run-id>                    read-only health check of a run
+  nyev browser <run-id> <label> --tz <IANA> [--at <ISO-with-offset>|now] [--viewport WxH]
+                                          open an isolated agent-browser session with a fake clock
+  nyev capture <run-id> <label> <step>    screenshot + aria + text + console + network for a session
+  nyev og <run-id> <progress>             fetch /api/og?progress=<progress> into evidence
+  nyev stop <run-id>                      close sessions, stop the server, keep evidence
+  nyev list                               list runs and whether their server is alive
+EOF
+}
+
+run_dir() {
+    local id="${1:-}"
+    [ -n "$id" ] || die "missing run-id (see: nyev list)"
+    [ -f "$RUNS/$id/state/run.env" ] || [ -f "$RUNS/$id/run.env" ] || die "no run named $id in $RUNS"
+    echo "$RUNS/$id"
+}
+
+load_run() {
+    RUN_ID="$1"
+    RUN_DIR="$(run_dir "$RUN_ID")"
+    # run.env moves out of state/ on stop so the record survives cleanup
+    if [ -f "$RUN_DIR/state/run.env" ]; then
+        # shellcheck disable=SC1091
+        . "$RUN_DIR/state/run.env"
+    else
+        # shellcheck disable=SC1091
+        . "$RUN_DIR/run.env"
+    fi
+}
+
+tree_hash() {
+    # identifies the exact source the build came from, including uncommitted edits
+    (cd "$ROOT" && { git rev-parse HEAD; git status --porcelain --untracked-files=all -- . ':!.claude'; git diff HEAD -- . ':!.claude'; } | shasum | cut -c1-12)
+}
+
+descendants() {
+    local pid="$1" child
+    echo "$pid"
+    for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+        descendants "$child"
+    done
+}
+
+foreign_next_servers() {
+    # lists next processes whose cwd is this checkout; detection only, never used to kill
+    local pid cwd
+    for pid in $(pgrep -f 'next (dev|start|build)|next/dist/bin/next|next-server|next-router-worker' 2>/dev/null || true); do
+        cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)"
+        if [ "$cwd" = "$ROOT" ]; then
+            echo "$pid $(ps -o command= -p "$pid" 2>/dev/null | cut -c1-80)"
+        fi
+    done
+}
+
+free_port() {
+    local port="$1"
+    while lsof -nP -iTCP:"$port" -sTCP:LISTEN -t >/dev/null 2>&1; do
+        port=$((port + 1))
+    done
+    echo "$port"
+}
+
+cmd_launch() {
+    local mode=prod port=3917
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --dev) mode=dev ;;
+            --port) port="$2"; shift ;;
+            *) die "unknown launch flag $1" ;;
+        esac
+        shift
+    done
+
+    local foreign
+    foreign="$(foreign_next_servers)"
+    if [ -n "$foreign" ]; then
+        echo "nyev: another Next.js process is running in this checkout and shares .next/:" >&2
+        echo "$foreign" >&2
+        echo "nyev: stop it first (if it is a nyev run: nyev list, then nyev stop <run-id>). Refusing to double-drive." >&2
+        exit 1
+    fi
+
+    RUN_ID="$(date +%Y%m%d-%H%M%S)-$mode"
+    RUN_DIR="$RUNS/$RUN_ID"
+    mkdir -p "$RUN_DIR/state" "$RUN_DIR/evidence"
+    : > "$RUN_DIR/state/sessions"
+
+    cd "$ROOT"
+    if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+        echo "nyev: installing deps (npm ci) -> evidence/install.log"
+        npm ci > "$RUN_DIR/evidence/install.log" 2>&1 || { tail -20 "$RUN_DIR/evidence/install.log"; die "npm ci failed"; }
+    fi
+    [ -x "$NEXT_BIN" ] || die "next binary missing at $NEXT_BIN"
+
+    local hash
+    hash="$(tree_hash)"
+    if [ "$mode" = prod ]; then
+        echo "nyev: building (next build) -> evidence/build.log"
+        "$NEXT_BIN" build > "$RUN_DIR/evidence/build.log" 2>&1 || { tail -30 "$RUN_DIR/evidence/build.log"; die "next build failed (run dir kept: $RUN_DIR)"; }
+    fi
+
+    port="$(free_port "$port")"
+    local sub=start
+    [ "$mode" = dev ] && sub=dev
+    # job control puts the server in its own process group, so stop can kill exactly what we started
+    set -m
+    nohup "$NEXT_BIN" "$sub" -p "$port" -H 127.0.0.1 > "$RUN_DIR/evidence/server.log" 2>&1 &
+    local pid=$!
+    set +m
+
+    cat > "$RUN_DIR/state/run.env" <<EOF
+RUN_ID=$RUN_ID
+MODE=$mode
+PORT=$port
+PID=$pid
+URL=http://127.0.0.1:$port
+GIT_SHA=$(git rev-parse --short HEAD)
+TREE_HASH=$hash
+NEXT_VERSION=$(node -p 'require("./node_modules/next/package.json").version')
+STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+EOF
+
+    # ready = SSR home page renders with its title, not just a bound port
+    local i
+    for i in $(seq 1 120); do
+        kill -0 "$pid" 2>/dev/null || { tail -20 "$RUN_DIR/evidence/server.log"; die "server exited during startup"; }
+        if curl -fsS "http://127.0.0.1:$port/" 2>/dev/null | grep -q '<title>NYE Countdown</title>'; then
+            echo "RUN_ID=$RUN_ID"
+            echo "URL=http://127.0.0.1:$port"
+            echo "MODE=$mode"
+            echo "EVIDENCE=$RUN_DIR/evidence"
+            return 0
+        fi
+        sleep 1
+    done
+    tail -20 "$RUN_DIR/evidence/server.log"
+    die "server not ready after 120s; run: nyev stop $RUN_ID"
+}
+
+cmd_doctor() {
+    load_run "$1"
+    DOCTOR_FAILED=0
+    echo "run $RUN_ID ($MODE) at $URL, next $NEXT_VERSION, built from $GIT_SHA"
+
+    [ -f "$RUN_DIR/state/run.env" ] || { bad "run was stopped"; exit 1; }
+    if kill -0 "$PID" 2>/dev/null; then ok "server pid $PID alive"; else bad "server pid $PID is not running"; fi
+
+    local listener tree
+    listener="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)"
+    tree="$(descendants "$PID" | tr '\n' ' ')"
+    if [ -n "$listener" ] && echo " $tree " | grep -q " $listener "; then
+        ok "port $PORT owned by our process tree ($listener)"
+    else
+        bad "port $PORT listener '${listener:-none}' is not in our process tree ($tree)"
+    fi
+
+    local html desc
+    html="$(curl -fsS "$URL/" 2>/dev/null || true)"
+    if echo "$html" | grep -q '<title>NYE Countdown</title>'; then ok "GET / renders NYE Countdown"; else bad "GET / did not render the NYE Countdown title"; fi
+    desc="$(echo "$html" | sed -n 's/.*<meta name="description" content="\([^"]*\)".*/\1/p' | head -1)"
+    if echo "$desc" | grep -Eq '^[0-9]+\.[0-9]% of the way to [0-9]{4}!$'; then ok "meta description: $desc"; else bad "meta description unexpected: '$desc'"; fi
+
+    local ctype
+    ctype="$(curl -fsS -o /dev/null -w '%{content_type}' "$URL/api/og?progress=50" 2>/dev/null || true)"
+    if [ "$ctype" = image/png ]; then ok "GET /api/og returns image/png"; else bad "GET /api/og content-type '$ctype'"; fi
+
+    local installed
+    installed="$(cd "$ROOT" && node -p 'require("./node_modules/next/package.json").version' 2>/dev/null || echo missing)"
+    if [ "$installed" = "$NEXT_VERSION" ]; then ok "installed next matches run ($installed)"; else bad "installed next is $installed but run started with $NEXT_VERSION: relaunch"; fi
+    if [ "$(tree_hash)" = "$TREE_HASH" ]; then
+        ok "source unchanged since launch"
+    elif [ "$MODE" = prod ]; then
+        bad "source changed since the prod build: stop and relaunch to verify current code"
+    else
+        warn "source changed since launch (dev mode hot-reloads, confirm the page picked it up)"
+    fi
+
+    local s
+    while read -r s; do
+        [ -n "$s" ] || continue
+        if agent-browser session list 2>/dev/null | grep -qx "  $s"; then
+            ok "browser session $s: $(agent-browser --session "$s" eval 'Intl.DateTimeFormat().resolvedOptions().timeZone + " | " + new Date().toString() + " | fake=" + (window.__NYEV_FAKE_NOW__ || "none")' 2>/dev/null)"
+        else
+            warn "browser session $s recorded but not active"
+        fi
+    done < "$RUN_DIR/state/sessions"
+
+    [ "$DOCTOR_FAILED" = 0 ] && echo "doctor: healthy" || { echo "doctor: NOT healthy"; exit 1; }
+}
+
+write_clock_script() {
+    local at="$1" file="$2"
+    cat > "$file" <<EOF
+// verification scaffolding: shifts the page clock to $at while letting it keep ticking
+(() => {
+    const RealDate = Date;
+    const offset = RealDate.parse("$at") - RealDate.now();
+    function FakeDate(...args) {
+        if (!new.target) return new RealDate(RealDate.now() + offset).toString();
+        return args.length ? new RealDate(...args) : new RealDate(RealDate.now() + offset);
+    }
+    FakeDate.prototype = RealDate.prototype;
+    FakeDate.now = () => RealDate.now() + offset;
+    FakeDate.parse = RealDate.parse;
+    FakeDate.UTC = RealDate.UTC;
+    globalThis.Date = FakeDate;
+    globalThis.__NYEV_FAKE_NOW__ = "$at";
+})();
+EOF
+}
+
+cmd_browser() {
+    load_run "$1"
+    local label="${2:-}" tz="" at=now viewport=1280x800
+    [ -n "$label" ] || die "missing label"
+    shift 2
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --tz) tz="$2"; shift ;;
+            --at) at="$2"; shift ;;
+            --viewport) viewport="$2"; shift ;;
+            *) die "unknown browser flag $1" ;;
+        esac
+        shift
+    done
+    [ -n "$tz" ] || die "--tz <IANA zone> is required (the app reads the browser zone)"
+    [ -f "$RUN_DIR/state/run.env" ] || die "run $RUN_ID was stopped"
+
+    local session="nyev-$RUN_ID-$label"
+    # TZ only applies when agent-browser launches the browser, so a reused session would ignore it
+    if agent-browser session list 2>/dev/null | grep -qx "  $session"; then
+        die "session $session already active; pick a new label or close it"
+    fi
+
+    local init=()
+    if [ "$at" != now ]; then
+        node -e 'const a=process.argv[1]; if (Number.isNaN(Date.parse(a)) || !/(Z|[+-]\d\d:\d\d)$/.test(a)) process.exit(1)' "$at" \
+            || die "--at must be ISO 8601 with an explicit offset, e.g. 2026-12-31T23:59:50-05:00"
+        write_clock_script "$at" "$RUN_DIR/state/clock-$label.js"
+        init=(--init-script "$RUN_DIR/state/clock-$label.js")
+    fi
+
+    echo "$session" >> "$RUN_DIR/state/sessions"
+    TZ="$tz" agent-browser --session "$session" open ${init[@]+"${init[@]}"} >/dev/null
+    agent-browser --session "$session" set viewport "${viewport%x*}" "${viewport#*x}" >/dev/null
+    agent-browser --session "$session" open "$URL/" >/dev/null
+
+    local got
+    got="$(agent-browser --session "$session" eval 'Intl.DateTimeFormat().resolvedOptions().timeZone' | tr -d '"')"
+    [ "$got" = "$tz" ] || die "browser zone is '$got', wanted '$tz'"
+    echo "SESSION=$session"
+    echo "BROWSER_TZ=$got"
+    echo "BROWSER_NOW=$(agent-browser --session "$session" eval 'new Date().toString()' | tr -d '"')"
+    echo "drive with: agent-browser --session $session <command>"
+}
+
+cmd_capture() {
+    load_run "$1"
+    local label="${2:-}" step="${3:-}"
+    [ -n "$label" ] && [ -n "$step" ] || die "usage: nyev capture <run-id> <label> <step>"
+    local session="nyev-$RUN_ID-$label" dir="$RUN_DIR/evidence/$label"
+    mkdir -p "$dir"
+    local ab=(agent-browser --session "$session")
+    "${ab[@]}" screenshot "$dir/$step.png" >/dev/null
+    "${ab[@]}" snapshot > "$dir/$step.aria.txt"
+    {
+        echo "url: $("${ab[@]}" get url)"
+        echo "browser_tz: $("${ab[@]}" eval 'Intl.DateTimeFormat().resolvedOptions().timeZone')"
+        echo "browser_now: $("${ab[@]}" eval 'new Date().toString()')"
+        echo "fake_now: $("${ab[@]}" eval 'window.__NYEV_FAKE_NOW__ || "none"')"
+        echo "canvases: $("${ab[@]}" eval 'document.querySelectorAll("canvas").length')"
+        echo "--- body text"
+        "${ab[@]}" get text body
+    } > "$dir/$step.txt"
+    "${ab[@]}" console > "$dir/$step.console.txt" 2>&1 || true
+    "${ab[@]}" errors > "$dir/$step.errors.txt" 2>&1 || true
+    "${ab[@]}" network requests > "$dir/$step.network.txt" 2>&1 || true
+    echo "captured $dir/$step.{png,aria.txt,txt,console.txt,errors.txt,network.txt}"
+}
+
+cmd_og() {
+    load_run "$1"
+    local progress="${2:-}"
+    [ -n "$progress" ] || die "usage: nyev og <run-id> <progress>"
+    local dir="$RUN_DIR/evidence/og"
+    mkdir -p "$dir"
+    curl -fsS -D "$dir/og-$progress.headers.txt" -o "$dir/og-$progress.png" "$URL/api/og?progress=$progress" \
+        || die "GET /api/og?progress=$progress failed"
+    file "$dir/og-$progress.png"
+}
+
+cmd_stop() {
+    load_run "$1"
+    local s
+    if [ -f "$RUN_DIR/state/sessions" ]; then
+        while read -r s; do
+            [ -n "$s" ] && agent-browser --session "$s" close >/dev/null 2>&1 || true
+        done < "$RUN_DIR/state/sessions"
+    fi
+    if kill -0 "$PID" 2>/dev/null; then
+        # negative pid targets the process group launch created, never other next processes
+        kill -TERM -- "-$PID" 2>/dev/null || kill -TERM "$PID" 2>/dev/null || true
+        local i
+        for i in $(seq 1 10); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
+        kill -0 "$PID" 2>/dev/null && kill -KILL -- "-$PID" 2>/dev/null || true
+    fi
+    if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t >/dev/null 2>&1; then
+        echo "nyev: port $PORT still has a listener after stop; inspect it, do not kill blindly" >&2
+    fi
+    if [ -d "$RUN_DIR/state" ]; then
+        mv "$RUN_DIR/state/run.env" "$RUN_DIR/run.env" 2>/dev/null || true
+        echo "STOPPED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$RUN_DIR/run.env"
+        rm -rf "$RUN_DIR/state"
+    fi
+    echo "stopped $RUN_ID. evidence kept at $RUN_DIR/evidence"
+}
+
+cmd_list() {
+    [ -d "$RUNS" ] || { echo "no runs yet"; return 0; }
+    local d
+    for d in "$RUNS"/*/; do
+        d="${d%/}"
+        if [ -f "$d/state/run.env" ]; then
+            # shellcheck disable=SC1091
+            ( . "$d/state/run.env"; kill -0 "$PID" 2>/dev/null && echo "$RUN_ID  running  $URL" || echo "$RUN_ID  dead     (run: nyev stop $RUN_ID)" )
+        else
+            echo "$(basename "$d")  stopped"
+        fi
+    done
+}
+
+case "${1:-}" in
+    launch) shift; cmd_launch "$@" ;;
+    doctor) shift; cmd_doctor "$@" ;;
+    browser) shift; cmd_browser "$@" ;;
+    capture) shift; cmd_capture "$@" ;;
+    og) shift; cmd_og "$@" ;;
+    stop) shift; cmd_stop "$@" ;;
+    list) cmd_list ;;
+    *) usage; exit 1 ;;
+esac
