@@ -26,11 +26,12 @@ Preconditions:
 - **Jan 1 fresh load.** Run `nyev browser <run-id> jan1 --tz Asia/Tokyo --at 2027-01-01T15:00:00+09:00`, then `wait --text "Year!!!"`. The celebration shows with no countdown.
 - **Timezone.** Open two sessions at the same instant, `2027-01-01T04:00:00Z`. Tokyo (`--tz Asia/Tokyo --at 2027-01-01T13:00:00+09:00`) shows the celebration. Toronto (`--tz America/Toronto --at 2026-12-31T23:00:00-05:00`) shows `59 minutes` left.
 - **Reset.** Run `nyev browser <run-id> jan2 --tz America/Toronto --at 2027-01-02T00:00:05-05:00`, wait for `of the way to`. The countdown shows about 12 months to 2028 and `canvases` is `0`.
+- **Reset without a reload.** Run `nyev browser <run-id> jan1end --tz Europe/London --at 2027-01-01T23:59:55Z`, then `wait --text "of the way to"`. The page leaves the celebration by itself at midnight.
 - **Proof.** Pair `01-final-seconds` and `02-celebration` captures. Both `.errors.txt` files are empty.
 
 ## Gotchas
 
-- The celebration starts at `23:59:59` local, one second before midnight. The screen shows `3`, `2`, `1`, then the celebration. Observed on 2026-12-23 at commit `9c38c46` (the end of year is computed as `23:59:59.999`). Treat a change in this timing as a behavior change to report, in either direction.
-- On a fresh Jan 1 load the celebration appears after the first 1 s tick. Before that the countdown region is empty. Always `wait --text "Year!!!"`.
+- The celebration starts at `00:00:00` local, never earlier. The screen shows `1` for all of `23:59:59`. Expect each change within about 20 ms of the second boundary.
+- On a fresh Jan 1 load the celebration appears as soon as the page hydrates. It must not wait for a tick.
 - The words fade and scale in over about 1 s. A screenshot taken at once can show them faint or missing.
 - Fireworks and confetti are canvases with no accessible text. Prove them with the canvas count and the screenshot.

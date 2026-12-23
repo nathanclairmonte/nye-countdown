@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { cellFills } from "@/lib/bar";
 
 export default async function handler(req, res) {
     const progress = parseFloat(req.query.progress || "50");
@@ -8,29 +9,6 @@ export default async function handler(req, res) {
     const fontData = await readFile(
         join(process.cwd(), "public/fonts/PTMono-Regular.ttf")
     );
-
-    // Calculate segments similar to ProgressBar component
-    const segmentCount = 20;
-    const gapWidth = 0.35;
-    const totalGapWidth = gapWidth * (segmentCount - 1);
-    const availableWidth = 100 - totalGapWidth;
-    const segmentWidth = availableWidth / segmentCount;
-
-    // Calculate segment widths
-    const segmentWidths = [];
-    let accumulatedWidth = 0;
-
-    for (let i = 0; i < segmentCount; i++) {
-        let width = segmentWidth;
-        if (accumulatedWidth + width > progress) {
-            width = progress - accumulatedWidth;
-        }
-        if (width > 0) {
-            segmentWidths.push(width);
-        }
-        accumulatedWidth += width + gapWidth;
-        if (accumulatedWidth >= progress) break;
-    }
 
     const image = new ImageResponse(
         (
@@ -48,35 +26,35 @@ export default async function handler(req, res) {
             >
                 <div
                     style={{
-                        width: "70%",
+                        // 20 whole 40px cells, 19 gaps of 2px and 2px of padding on each side
+                        width: "842px",
                         background: "#4B5563",
                         borderRadius: "4px",
                         padding: "2px",
                         display: "flex",
                     }}
                 >
-                    {segmentWidths.map((width, i) => (
+                    {cellFills(progress).map((fill, i) => (
                         <div
                             key={i}
                             style={{
+                                flex: 1,
                                 height: "40px",
-                                width: `${width}%`,
-                                backgroundColor: "#22C55E",
-                                opacity: 0.9,
+                                marginLeft: i > 0 ? "2px" : "0",
                                 borderRadius: "1px",
-                                marginLeft: i > 0 ? "0.125rem" : "0",
-                                borderTopLeftRadius: i === 0 ? "2px" : "1px",
-                                borderBottomLeftRadius: i === 0 ? "2px" : "1px",
-                                borderTopRightRadius:
-                                    i === segmentWidths.length - 1
-                                        ? "2px"
-                                        : "1px",
-                                borderBottomRightRadius:
-                                    i === segmentWidths.length - 1
-                                        ? "2px"
-                                        : "1px",
+                                overflow: "hidden",
+                                display: "flex",
                             }}
-                        />
+                        >
+                            <div
+                                style={{
+                                    width: `${fill * 100}%`,
+                                    height: "100%",
+                                    backgroundColor: "#22C55E",
+                                    opacity: 0.9,
+                                }}
+                            />
+                        </div>
                     ))}
                 </div>
                 <div

@@ -7,13 +7,11 @@ import clsx from "clsx";
 
 const font = Pacifico({ weight: ["400"], subsets: ["latin"] });
 
-export default function Celebration({ isCelebration }) {
+export default function Celebration() {
     return (
         <div className="z-[-1]">
-            {isCelebration && (
-                <Fireworks options={fireworksOptions} style={fireworksStyles} />
-            )}
-            {isCelebration && <Confetti />}
+            <Fireworks options={fireworksOptions} style={fireworksStyles} />
+            <Confetti />
             <div className="flex flex-col items-center gap-2 text-7xl text-white sm:text-8xl md:text-8xl lg:text-8xl">
                 <div
                     className={clsx(
