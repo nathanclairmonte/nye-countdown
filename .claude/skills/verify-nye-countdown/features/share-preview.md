@@ -31,5 +31,5 @@ Preconditions:
 - The `og:image` and canonical URLs are hard-coded to `https://www.nyecount.com`. Locally, check the local `/api/og` endpoint, not the URL in the tag. Do not fetch production as proof of local code.
 - The meta description uses the real server clock. The fake browser clock does not affect it.
 - The image text uses the server's real year plus 1. A `progress` value does not change the year.
-- `/api/og` runs on the Edge runtime and loads `/fonts/PTMono-Regular.ttf` from its own origin. If the font fetch breaks, the endpoint returns an error, not a fallback font.
+- `/api/og` runs on the Node.js runtime and reads `public/fonts/PTMono-Regular.ttf` from disk. If the read fails, the endpoint returns an error, not a fallback font.
 - The image response is cached as `immutable` for a year. Use a new `progress` value to bypass a CDN or browser cache when you compare versions.
