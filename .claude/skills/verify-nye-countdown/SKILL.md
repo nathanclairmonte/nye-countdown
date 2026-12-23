@@ -31,7 +31,7 @@ What it does:
 3. Runs `npm ci` if `node_modules` is missing or older than `package-lock.json`. Log: `evidence/install.log`.
 4. Prod mode runs `next build`. Log: `evidence/build.log`. A build failure is a verification failure: report the tail of the log.
 5. Starts `next start` (or `next dev`) on `127.0.0.1`, first free port from 3917, in its own process group. Log: `evidence/server.log`.
-6. Ready means `GET /` returns server-rendered HTML with `<title>NYE Countdown</title>`. It waits up to 120 s.
+6. Ready means `GET /` returns server-rendered HTML whose `<title>` is `NYE Countdown` (Next 16 adds a `data-next-head` attribute). It waits up to 120 s.
 
 It prints `RUN_ID=...`, `URL=...`, `MODE=...`, `EVIDENCE=...`. Keep the `RUN_ID`. There is no database, seed data, auth, or env var. `nyev list` shows runs if you lose the id.
 
