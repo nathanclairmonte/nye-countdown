@@ -7,7 +7,7 @@ Above the countdown, a glass bar with 20 green cells and a line such as `97.5% o
 - `pb-text` shows `<percent>% of the way to <next year>!`.
 - `pb-format` uses 1 decimal normally, 2 decimals at 99.95 or more, 3 decimals at 99.995 or more, and caps at `99.999`.
 - `pb-segments` draws 20 cells of equal width at every screen size. Each cell stands for 5% of the year and fills from left to right.
-- `pb-glass` draws the glass look: gloss, green glow, a bright edge on the cell that is filling, a sweep of light every 5 s, and a faint reflection. Empty cells stay visible. With reduced motion the sweep and the edge pulse stop.
+- `pb-glass` draws the glass look: gloss, green glow, a bright edge on the cell that is filling, one sweep of light from left to right when the page loads, and a faint reflection. Empty cells stay visible. With reduced motion the sweep and the edge pulse stop.
 - `pb-year` names the year after the current local year.
 - `pb-hide` hides the bar and text when less than 1 minute remains.
 
