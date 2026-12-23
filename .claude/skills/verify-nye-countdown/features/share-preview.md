@@ -7,7 +7,7 @@ When someone shares the site link, social sites read the server-rendered meta ta
 - `og-meta` renders title, description, `og:*`, and `twitter:*` tags in the server HTML of `/`.
 - `og-meta-progress` puts the current UTC progress into the description and the `og:image` URL.
 - `og-image` returns a 1200 x 630 PNG for any `progress` value.
-- `og-image-render` draws the bar filled to `progress` percent and the text with PT Mono.
+- `og-image-render` draws the same 20 equal cells as the page, filled to `progress` percent, and the text with PT Mono.
 
 ## How to get to it (user POV)
 

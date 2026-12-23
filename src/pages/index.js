@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { DotGothic16, PT_Mono } from "next/font/google";
+import { DotGothic16 } from "next/font/google";
 import {
     calculateTimeLeftInYear,
     calculatePercentProgressSoFar,
@@ -9,12 +9,11 @@ import {
 import { PROGRESSBAR_HIDE_THRESHOLD } from "@/lib/constants";
 
 import Layout from "@/components/Layout";
-import clsx from "clsx";
 import { cn } from "@/lib/utils";
 import Celebration from "@/components/Celebration";
+import ProgressBar from "@/components/ProgressBar";
 
 const gothic = DotGothic16({ weight: ["400"], subsets: ["latin"] });
-const mono = PT_Mono({ weight: ["400"], subsets: ["latin"] });
 
 const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -80,7 +79,12 @@ export default function Home({ ogProgress }) {
             timeLeft.minutes < PROGRESSBAR_HIDE_THRESHOLD;
         return (
             <div className="relative w-full h-screen flex flex-col items-center justify-center">
-                {!isProgressBarHidden && <ProgressBar progress={progress} />}
+                {!isProgressBarHidden && (
+                    <ProgressBar
+                        progress={progress}
+                        nextYear={getNextYear(userTimeZone)}
+                    />
+                )}
                 <Countdown timeLeft={timeLeft} />
             </div>
         );
@@ -202,82 +206,6 @@ function Countdown({ timeLeft }) {
                     )}
                 </span>
             )}
-        </div>
-    );
-}
-
-function ProgressBar({ progress }) {
-    const segmentCount = 20;
-    const gapWidth = 0.35; // ml-0.5 equates to about 0.35% width
-    const totalGapWidth = gapWidth * (segmentCount - 1);
-    const availableWidth = 100 - totalGapWidth;
-    const segmentWidth = availableWidth / segmentCount;
-
-    // function to calculate segment widths
-    const getSegmentWidths = () => {
-        let widths = [];
-        let accumulatedWidth = 0;
-
-        for (let i = 0; i < segmentCount; i++) {
-            let width = segmentWidth;
-            if (accumulatedWidth + width > progress) {
-                width = progress - accumulatedWidth;
-            }
-            widths.push(width);
-            accumulatedWidth += width + gapWidth;
-            if (accumulatedWidth >= progress) break;
-        }
-
-        return widths;
-    };
-
-    // format progress value
-    // adds more decimal places when progress is close to 100
-    // caps at 99.999
-    const formatProgress = (progress) => {
-        if (progress >= 99.9995) {
-            return "99.999";
-        }
-        if (progress >= 99.995) {
-            return progress.toFixed(3); // e.g., "99.998"
-        }
-        if (progress >= 99.95) {
-            return progress.toFixed(2); // e.g., "99.97"
-        }
-        // default to 1 decimal place
-        return progress.toFixed(1); // e.g., "87.3"
-    };
-
-    const segmentWidths = getSegmentWidths();
-    const formattedProgress = formatProgress(progress);
-
-    return (
-        <div className="w-[95%] max-w-[571px] flex flex-col gap-3 items-center justify-center">
-            <div className="bg-gray-600 rounded p-0.5 w-full flex">
-                {segmentWidths.map((width, index) => (
-                    <div
-                        key={index}
-                        className={clsx(
-                            "h-7 opacity-90 bg-green-500 rounded-[1px]",
-                            {
-                                "ml-0.5": index > 0,
-                                "rounded-l-sm": index === 0,
-                                "rounded-r-sm":
-                                    index === segmentWidths.length - 1,
-                            }
-                        )}
-                        style={{ width: `${width}%` }}
-                    />
-                ))}
-            </div>
-            <p
-                className={clsx(
-                    "text-base min-[390px]:text-xl sm:text-2xl text-gray-50",
-                    mono.className
-                )}
-            >{`${formattedProgress}% of the way to ${getNextYear(
-                userTimeZone
-            )}!`}</p>
         </div>
     );
 }
