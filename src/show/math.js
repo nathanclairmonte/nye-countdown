@@ -6,6 +6,7 @@ export const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export const easeInOut = (t) =>
     t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 export const easeOut = (t) => 1 - (1 - t) ** 3;
+export const smooth = (t) => t * t * (3 - 2 * t);
 
 /** Where u sits between a and b, from 0 to 1. */
 export const progress = (u, a, b) => clamp((u - a) / (b - a), 0, 1);

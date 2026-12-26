@@ -1,3 +1,4 @@
+import { DRAG, EMBERS_END, createEmber, drawFlash, toEmbers } from "./embers";
 import { partyLayout } from "./layout";
 import { TAU, lerp, pick, random } from "./math";
 import { drawGlow, drawPixel, glow } from "./paint";
@@ -18,7 +19,11 @@ function toRgb(hue, saturation, lightness) {
     });
 }
 
-/** Warm gold pixels, optionally shifted towards a tint. Each dot is { x, y, size, tint, hue, glow, shine }. */
+/**
+ * Warm gold pixels, optionally shifted towards a tint.
+ * Each dot is { x, y, size, tint, hue, glow, shine, gain, light, alpha }: gain dims its glow,
+ * light turns its pixel white and alpha fades its pixel.
+ */
 export function paintGold(ctx, dots) {
     ctx.globalCompositeOperation = "lighter";
     for (const {
@@ -28,11 +33,12 @@ export function paintGold(ctx, dots) {
         tint = 0,
         hue = GOLD,
         glow: spread = 2.7,
+        gain = 1,
     } of dots) {
-        ctx.globalAlpha = 0.85 * (1 - tint);
+        ctx.globalAlpha = gain * 0.85 * (1 - tint);
         drawGlow(ctx, glow(GOLD_GLOW, 95), x, y, size * spread);
         if (tint > 0.02) {
-            ctx.globalAlpha = 0.85 * tint;
+            ctx.globalAlpha = gain * 0.85 * tint;
             drawGlow(
                 ctx,
                 glow(Math.round(hue / 10) * 10, 95),
@@ -44,15 +50,27 @@ export function paintGold(ctx, dots) {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-    for (const { x, y, size, tint = 0, hue = GOLD, shine = 0 } of dots) {
+    for (const {
+        x,
+        y,
+        size,
+        tint = 0,
+        hue = GOLD,
+        shine = 0,
+        light = 0,
+        alpha = 1,
+    } of dots) {
         const gold = toRgb(GOLD, 90, 84 + shine * 14);
         const colour =
             tint > 0
                 ? toRgb(hue, 100, 68).map((v, i) => lerp(gold[i], v, tint))
                 : gold;
-        ctx.fillStyle = `rgb(${colour.map(Math.round).join()})`;
+        const lit = colour.map((v) => Math.round(lerp(v, 255, light)));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = `rgb(${lit.join()})`;
         drawPixel(ctx, x, y, size);
     }
+    ctx.globalAlpha = 1;
 }
 
 const landed = (home) => ({
@@ -67,6 +85,7 @@ const landed = (home) => ({
     heatGoal: 0,
     blast: 0, // 1 while the opening explosion still shows its full colour
     hue: GOLD_GLOW,
+    ember: null,
 });
 
 /** The greeting, already in place. */
@@ -98,17 +117,21 @@ export function explodeLetters(source, view) {
             ? random(0.25, 1) * Math.max(width * 0.9, height) * 2.1
             : random(0.2, 1) * width * 1.4;
 
+        const vx = Math.cos(angle) * speed;
+        const vy = Math.sin(angle) * speed * (isOriginal ? 0.85 : 1);
+
         letters[index] = Object.assign(dot, {
             x: start.x,
             y: start.y,
             size: start.size,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed * (isOriginal ? 0.85 : 1),
+            vx,
+            vy,
             // the letters form from left to right
             flyingUntil: random(0.55, 0.8) + (dot.home.x / width) * 0.5,
             heat: 1,
             blast: 1,
             hue: isOriginal ? pick([44, 44, 140]) : 44,
+            ember: createEmber(vx, vy, view),
         });
     });
     return letters;
@@ -139,7 +162,7 @@ export function stepLetters(letters, dt, now) {
     for (const dot of letters) {
         const isFlying = dot.flyingUntil > now;
         if (isFlying) {
-            const drag = Math.exp(-3.4 * dt);
+            const drag = Math.exp(-DRAG * dt);
             dot.vx *= drag;
             dot.vy = dot.vy * drag + 130 * dt;
         } else {
@@ -163,22 +186,21 @@ export function stepLetters(letters, dt, now) {
 
 export function drawLetters(ctx, letters, view, now) {
     const wave = ((now * 0.32) % 1.6) - 0.3;
-    paintGold(
-        ctx,
-        letters.map((dot) => {
-            const soft = dot.heat * TINT;
-            const across = dot.x / view.width + (dot.y / view.height) * 0.35;
-            return {
-                x: dot.x,
-                y: dot.y,
-                size:
-                    dot.size *
-                    (dot.flyingUntil > now ? 1 + dot.heat * 0.25 : 1),
-                hue: dot.hue,
-                tint: lerp(soft, Math.min(1, dot.heat * 6), dot.blast),
-                glow: 2.7 + dot.heat * 2.4 * dot.blast,
-                shine: Math.max(0, 1 - Math.abs(across - wave) * 9),
-            };
-        })
-    );
+    const dots = letters.map((dot) => {
+        const soft = dot.heat * TINT;
+        const across = dot.x / view.width + (dot.y / view.height) * 0.35;
+        return {
+            x: dot.x,
+            y: dot.y,
+            size: dot.size * (dot.flyingUntil > now ? 1 + dot.heat * 0.25 : 1),
+            hue: dot.hue,
+            tint: lerp(soft, Math.min(1, dot.heat * 6), dot.blast),
+            glow: 2.7 + dot.heat * 2.4 * dot.blast,
+            shine: Math.max(0, 1 - Math.abs(across - wave) * 9),
+            ember: dot.ember,
+        };
+    });
+    if (!letters[0].ember || now >= EMBERS_END) return paintGold(ctx, dots);
+    drawFlash(ctx, view, now);
+    paintGold(ctx, toEmbers(dots, now));
 }

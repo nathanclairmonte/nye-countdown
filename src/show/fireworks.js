@@ -11,7 +11,6 @@ const HUES = [
     [140, 48],
 ];
 const OPENING_HUES = [0, 1, 0, 2, 0, 3, 1].map((i) => HUES[i]);
-export const MIDNIGHT_HUES = HUES[6];
 
 const SHELLS = {
     peony: { count: 130, life: 1.5, drag: 3, gravity: 60, width: 1.9 },
@@ -46,7 +45,7 @@ export function createSky(view, onBurst) {
     let nextShell = 1.7;
     let shells = 0;
     let unfaded = 0; // seconds drawn since the last fade
-    const sky = { lights: [], launch, burst, volley, step };
+    const sky = { lights: [], launch, volley, step };
     return sky;
 
     function addSpark(x, y, vx, vy, kind, spark) {
@@ -81,11 +80,10 @@ export function createSky(view, onBurst) {
         });
     }
 
-    function burst(x, y, type, hues, scale = 1) {
+    function burst(x, y, type, hues) {
         const { width, height } = view;
         const shell = SHELLS[type];
-        const radius =
-            Math.min(Math.max(width, 520), height * 1.25) * 0.62 * scale;
+        const radius = Math.min(Math.max(width, 520), height * 1.25) * 0.62;
         const count = Math.round(shell.count * (width > 700 ? 1 : 0.7));
         const spin = random(0, TAU);
         const tilt = random(0.25, 0.9);
