@@ -1,5 +1,5 @@
 import { createBalloons } from "./balloons";
-import { MIDNIGHT_HUES, createSky } from "./fireworks";
+import { createSky } from "./fireworks";
 import {
     createLetters,
     drawLetters,
@@ -9,7 +9,7 @@ import {
     relayoutLetters,
     stepLetters,
 } from "./letters";
-import { clamp } from "./math";
+import { clamp, progress, smooth } from "./math";
 import { clearGlows } from "./paint";
 import {
     BREATH,
@@ -25,6 +25,8 @@ export { loadBalloons } from "./balloons";
 
 const MAX_STEP = 0.034; // longest step of a spring, in seconds
 const LATE = 1.5; // seconds after midnight from which the explosion counts as missed
+// the first rockets rise unseen, so the explosion has the dark to itself
+const SKY_SHOWS = [0.8, 1]; // seconds after the explosion
 
 /**
  * The last 59 seconds of the year and the celebration, on two canvases.
@@ -78,6 +80,7 @@ export function createShow({ root, back, front, midnight, year }) {
         const isStill = prefersLess.matches;
         const show = {
             isStill,
+            isExploding,
             now: 0,
             balloons,
             letters: null,
@@ -89,17 +92,7 @@ export function createShow({ root, back, front, midnight, year }) {
         show.letters = isExploding
             ? explodeLetters(windUpDots(1, view), view)
             : createLetters(view);
-        if (!isStill) {
-            if (isExploding)
-                show.fireworks.burst(
-                    view.width / 2,
-                    view.height / 2,
-                    "double",
-                    MIDNIGHT_HUES,
-                    1.1
-                );
-            show.fireworks.volley();
-        }
+        if (!isStill) show.fireworks.volley();
         return show;
     }
 
@@ -139,6 +132,9 @@ export function createShow({ root, back, front, midnight, year }) {
             stepLetters(party.letters, step, party.now);
             party.balloons.step(step, pointer);
         }
+        back.style.opacity = party.isExploding
+            ? smooth(progress(party.now, ...SKY_SHOWS))
+            : 1;
         drawLetters(stage, party.letters, view, party.now);
         party.balloons.draw(stage, party.fireworks.lights);
         requestFrame();
